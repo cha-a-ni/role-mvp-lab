@@ -1,0 +1,9 @@
+import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import ts from 'typescript';
+const dir=resolve('.sites-runtime/tests');mkdirSync(dir,{recursive:true});
+for(const name of ['evaluation','demo','runtime-env']){const source=readFileSync('lib/'+name+'.ts','utf8');const out=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replaceAll("'./evaluation'","'./evaluation.mjs'");writeFileSync(dir+'/'+name+'.mjs',out);}
+const route=ts.transpileModule(readFileSync('app/api/matches/route.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replaceAll("'../../../lib/runtime-env'","'./runtime-env.mjs'");writeFileSync(dir+'/route.mjs',route);
+writeFileSync(dir+'/evaluation.test.mjs',readFileSync('tests/evaluation.test.mjs'));
+const result=spawnSync(process.execPath,['--test',dir+'/evaluation.test.mjs'],{stdio:'inherit'});process.exit(result.status??1);

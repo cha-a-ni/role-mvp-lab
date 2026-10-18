@@ -1,0 +1,20 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {evaluate,defaults,validMatch,features} from './evaluation.mjs';
+import {demoMatches,demoReference,makeDemo} from './demo.mjs';
+import {GET} from './route.mjs';
+const m=demoMatches[0],p=m.info.participants[0];
+test('valid Match-V5 shape accepts demo; missing and negative numbers rejected',()=>{assert.equal(validMatch(m),true);const bad=structuredClone(m);bad.info.participants[0].kills=-1;assert.equal(validMatch(bad),false);assert.equal(validMatch({}),false);});
+test('insufficient reference returns no score',()=>assert.equal(evaluate(p,m,[],defaults).total,null));
+test('demo has finite bounded scores for all 10 roles',()=>{for(const q of m.info.participants){const r=evaluate(q,m,demoReference,defaults);assert.equal(r.count,80);assert.ok(r.total>=0&&r.total<=100);}});
+test('the target match cannot be used as its own reference',()=>assert.equal(evaluate(p,m,Array(40).fill(m),defaults).total,null));
+test('different queue and patch are excluded',()=>{const other=demoReference.map(x=>({...x,info:{...x.info,queueId:450}}));assert.equal(evaluate(p,m,other,defaults).total,null);const patch=demoReference.map(x=>({...x,info:{...x.info,gameVersion:'16.19.1'}}));assert.equal(evaluate(p,m,patch,defaults).total,null);});
+test('more gold increases growth; fewer deaths improve survival',()=>{const r=evaluate(p,m,demoReference,defaults);const better=evaluate({...p,goldEarned:1e6,deaths:0},m,demoReference,defaults);assert.ok(better.scores[0]>=r.scores[0]);assert.ok(better.scores[2]>=r.scores[2]);});
+test('relative weights normalize and growth-only equals growth percentile',()=>{const weights={...defaults,TOP:[13,0,0,0,0]};const r=evaluate(p,m,demoReference,weights);assert.equal(r.total,r.scores[0]);});
+test('unknown position cannot receive a score',()=>assert.equal(evaluate({...p,teamPosition:''},m,demoReference,defaults).total,null));
+test('small champion cohort falls back to sufficient role cohort',()=>{const ref=demoReference.slice(0,30).map((x,i)=>{const n=structuredClone(x);n.info.participants[0].championName='Different'+i;return n;});assert.equal(evaluate(p,m,ref,defaults).comparison,'동일 포지션');assert.equal(evaluate(p,m,ref,defaults).count,60);});
+test('flat features are neutral',()=>{const flat=Array.from({length:20},(_,i)=>{const x=structuredClone(m);x.metadata.matchId='flat'+i;return x;});assert.deepEqual(evaluate(p,m,flat,defaults).scores,[50,50,50,50,50]);});
+test('per minute features normalize identical rate across durations',()=>{const twice=structuredClone(m);twice.info.gameDuration*=2;const q={...p,goldEarned:p.goldEarned*2};assert.equal(features(p,m)[0],features(q,twice)[0]);});
+test('API validates id and region before upstream',async()=>{assert.equal((await GET(new Request('http://local/api/matches?riotId=bad'))).status,400);assert.equal((await GET(new Request('http://local/api/matches?riotId=a%23b&region=INVALID'))).status,400);});
+test('API gives explicit missing-key error without substituting demo',async()=>{const key=process.env.RIOT_API_KEY;delete process.env.RIOT_API_KEY;try{const r=await GET(new Request('http://local/api/matches?riotId=a%23b'));assert.equal(r.status,503);assert.match((await r.json()).error,/RIOT_API_KEY/);}finally{if(key)process.env.RIOT_API_KEY=key;}});
+test('API passes token server-side and fetches ranked matches',async()=>{const original=globalThis.fetch,key=process.env.RIOT_API_KEY;process.env.RIOT_API_KEY='test-only';const urls=[];globalThis.fetch=async(url,options)=>{urls.push(url);assert.equal(options.headers['X-Riot-Token'],'test-only');return Response.json(url.includes('by-riot-id')?{puuid:'p',gameName:'a',tagLine:'b'}:url.includes('/ids?')?['KR_1']:m);};try{const r=await GET(new Request('http://local/api/matches?riotId=a%23b'));assert.equal(r.status,200);assert.equal((await r.json()).matches.length,1);assert.equal(urls.length,3);assert.ok(urls[1].includes('queue=420'));}finally{globalThis.fetch=original;if(key)process.env.RIOT_API_KEY=key;else delete process.env.RIOT_API_KEY;}});
+
