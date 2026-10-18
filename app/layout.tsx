@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./jungle-comparison.css";
 import "./jungle-growth.css";
+import "./mvp-preference.css";
 
 export const metadata: Metadata = {
   title: "ROLE.GG LAB · 역할 수행 평가",
