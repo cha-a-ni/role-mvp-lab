@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {summarizeTimeline} from './timeline.mjs';
+const frame=(timestamp,gold=5000)=>({timestamp,participantFrames:{'2':{totalGold:gold,minionsKilled:10,jungleMinionsKilled:50,level:8,xp:4200}}});
+test('exact 10/15 minute snapshots use total gold and combined CS',()=>{const {snapshots:s}=summarizeTimeline({info:{frames:[frame(600000),frame(900000,7000)]}});assert.equal(s[0].timestamp,600000);assert.deepEqual(s[0].participants['2'],{gold:5000,cs:60,level:8,xp:4200});assert.equal(s[1].participants['2'].gold,7000);});
+test('future frame outside 2-second tolerance is not used',()=>{const {snapshots:s}=summarizeTimeline({info:{frames:[frame(590000,4000),frame(610000,9000),frame(900000)]}});assert.equal(s[0].timestamp,590000);assert.equal(s[0].participants['2'].gold,4000);});
+test('near-exact periodic timestamp drift is preferred over previous minute',()=>{const {snapshots:s}=summarizeTimeline({info:{frames:[frame(540280,4000),frame(600301,5000),frame(900410,7000)]}});assert.equal(s[0].timestamp,600301);assert.equal(s[0].participants['2'].gold,5000);assert.equal(s[1].timestamp,900410);});
+test('short game has no 15 minute result',()=>{const {snapshots:s}=summarizeTimeline({info:{frames:[frame(600000),frame(780000)]}});assert.equal(s[1].timestamp,null);assert.deepEqual(s[1].participants,{});});
+test('stale frame older than 60 seconds is not reused',()=>{const {snapshots:s}=summarizeTimeline({info:{frames:[frame(539999),frame(900000)]}});assert.equal(s[0].timestamp,null);});
+test('frames are sorted; missing fields are not invented as zero',()=>{const {snapshots:s}=summarizeTimeline({info:{frames:[frame(900000),{timestamp:600000,participantFrames:{'2':{totalGold:0,level:0}}}]}});assert.deepEqual(s[0].participants['2'],{gold:0,cs:null,level:0,xp:null});});
+test('invalid response is rejected',()=>{assert.throws(()=>summarizeTimeline({}));assert.throws(()=>summarizeTimeline({info:{frames:[]}}));});

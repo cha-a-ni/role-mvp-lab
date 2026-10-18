@@ -1,4 +1,5 @@
 import type {Match,Player} from '../lib/evaluation';
+import {JungleGrowth} from './jungle-growth';
 
 type Metric={label:string;values:[number|null,number|null];unit?:string;decimals?:number;lower?:boolean;note?:string};
 const format=(value:number|null,decimals=0)=>value===null?'기록 없음':value.toLocaleString('ko-KR',{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
@@ -27,6 +28,8 @@ export function JungleComparison({match}:{match:Match}){
  ];
  return <section className="panel jungle-comparison" aria-labelledby="jungle-title"><div className="section-heading"><div><div className="eyebrow">JUNGLE · HEAD TO HEAD</div><h2 id="jungle-title">양 팀 정글러 비교</h2></div><span className="pill">최종 기록 · 점수 미산정</span></div>
   <div className="jungle-head"><span className="jungle-axis">경기 전체 기록</span>{pair.map(p=><div key={p.participantId} className={'jungle-player '+(p.teamId===100?'blue-player':'red-player')}><span className={'champ-icon team-'+p.teamId}>{p.championName.slice(0,2)}</span><div><b>{p.riotIdGameName??p.championName}</b><small>{p.championName} · {p.teamId===100?'블루':'레드'} · {p.win?'승리':'패배'}</small><span className="jungle-kda">{p.kills} / {p.deaths} / {p.assists}</span></div></div>)}</div>
+  <JungleGrowth match={match} pair={pair}/>
+  <h3 className="jungle-final-title">경기 종료 시점 비교</h3>
   <div className="jungle-rows">{rows.map(row=>{
    const [a,b]=row.values,comparable=a!==null&&b!==null,diff=comparable?a-b:0;
    const lead=comparable&&a!==b?(row.lower?(a<b?0:1):(a>b?0:1)):-1;
@@ -39,6 +42,6 @@ export function JungleComparison({match}:{match:Match}){
     </div>;
    })}</div>;
   })}</div>
-  <p className="jungle-note">같은 경기의 최종 기록을 비교합니다. 강조는 수치 차이이며 실력 판정이 아닙니다. 챔피언 역할 차이, 플레이 맥락, 시간대별 성장 차이는 아직 반영하지 않습니다.</p>
+  <p className="jungle-note">같은 경기의 기록을 비교합니다. 강조는 수치 차이이며 실력 판정이 아닙니다. 챔피언 역할 차이와 플레이 맥락은 아직 반영하지 않습니다.</p>
  </section>;
 }
