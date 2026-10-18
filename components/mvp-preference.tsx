@@ -24,6 +24,7 @@ export function MvpPreference({match,synthetic,recommendation}:{match:Match;synt
    const updated=upsertPreference(current.records,record);
    // Show success only after persistence succeeds (including quota checks).
    localStorage.setItem(preferenceStorageKey,JSON.stringify({schemaVersion:1,records:updated}));
+   window.dispatchEvent(new Event('mvp-preferences-updated'));
    setRecords(updated);setDirty(false);setError('');setStatus(synthetic?'예시 선택을 저장했습니다. 학습용 내보내기에서는 제외됩니다.':previous?'이 경기의 MVP 선택을 수정했습니다.':'MVP 선택과 경기 기록을 저장했습니다.');
   }catch(e){setError(e instanceof DOMException&&e.name==='QuotaExceededError'?'브라우저 저장 공간이 부족합니다. 기록을 내보내 백업해 주세요.':e instanceof Error?e.message:'저장하지 못했습니다.');setStatus('');}
  }

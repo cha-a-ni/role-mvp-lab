@@ -3,6 +3,7 @@ import "./globals.css";
 import "./jungle-comparison.css";
 import "./jungle-growth.css";
 import "./mvp-preference.css";
+import "./match-collection.css";
 
 export const metadata: Metadata = {
   title: "ROLE.GG LAB · 역할 수행 평가",
