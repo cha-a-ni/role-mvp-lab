@@ -1,6 +1,7 @@
 import type {Match,Player} from './evaluation';
 import {validMatch} from './evaluation';
 import type {PreferenceRecord} from './preferences';
+export type RankingExample=Pick<PreferenceRecord,'matchId'|'synthetic'|'selectedParticipantId'|'match'>;
 
 export const preferenceFeatures=['goldPerMinute','championDamagePerMinute','survival','killParticipation','visionPerMinute','csPerMinute','mitigationPerMinute','allyHealShieldPerMinute','ccPerMinute','objectiveDamagePerMinute'] as const;
 export type PreferenceModel={schemaVersion:1;kind:'pairwise-logistic-v1';featureTransform:'within-match-percentile-v1';features:typeof preferenceFeatures;weights:number[];trainingMatches:number;epochs:number;learningRate:number;l2:number;limitations:string[]};
@@ -21,7 +22,7 @@ export function preferenceVectors(match:Match){
   return (observed.filter(x=>x<value).length+.5*observed.filter(x=>x===value).length)/observed.length;
  }));
 }
-export function validateTrainingRecords(records:PreferenceRecord[]){
+export function validateTrainingRecords(records:RankingExample[]){
  if(!records.length)throw Error('실제 경기 선택이 최소 한 개 필요합니다.');
  const ids=new Set<string>();
  for(const r of records){
@@ -31,7 +32,7 @@ export function validateTrainingRecords(records:PreferenceRecord[]){
  }
 }
 const dot=(a:number[],b:number[])=>a.reduce((s,x,i)=>s+x*b[i],0);
-export function trainPreferenceModel(records:PreferenceRecord[],options:{epochs?:number;learningRate?:number;l2?:number}={}):PreferenceModel{
+export function trainPreferenceModel(records:RankingExample[],options:{epochs?:number;learningRate?:number;l2?:number}={}):PreferenceModel{
  validateTrainingRecords(records);
  const {epochs=800,learningRate=.2,l2=.02}=options;
  if(!Number.isInteger(epochs)||epochs<1||epochs>100000||!Number.isFinite(learningRate)||learningRate<=0||learningRate>10||!Number.isFinite(l2)||l2<0)throw Error('학습 설정이 올바르지 않습니다.');
@@ -50,7 +51,7 @@ export function rankPreference(model:PreferenceModel,match:Match){
  const vectors=preferenceVectors(match);
  return match.info.participants.map((p,i)=>({participantId:p.participantId,score:dot(model.weights,vectors[i])})).sort((a,b)=>b.score-a.score||a.participantId-b.participantId);
 }
-export function evaluateLeaveOneMatchOut(records:PreferenceRecord[]){
+export function evaluateLeaveOneMatchOut(records:RankingExample[]){
  validateTrainingRecords(records);
  if(records.length<2)return {folds:[],matches:records.length,top1:null,meanSelectedRank:null};
  const folds=records.map((held,index)=>{
