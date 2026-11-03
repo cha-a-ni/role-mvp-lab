@@ -4,10 +4,11 @@ import "./jungle-comparison.css";
 import "./jungle-growth.css";
 import "./mvp-preference.css";
 import "./match-collection.css";
+import "./match-history.css";
 
 export const metadata: Metadata = {
-  title: "ROLE.GG LAB · 역할 수행 평가",
-  description: "포지션별 기준으로 자기 역할을 가장 잘 수행한 선수를 찾습니다.",
+  title: "ROLE.GG LAB · 전적과 나의 MVP",
+  description: "최근 전적의 AI MVP를 확인하고 내 기준으로 정정하는 경기 분석 서비스.",
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",

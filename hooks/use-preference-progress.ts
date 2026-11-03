@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {parsePreferenceStore,preferenceStorageKey} from '../lib/preferences';
+import {parsePreferenceStore,preferenceStorageKey,feedbackKind} from '../lib/preferences';
 import type {PreferenceRecord} from '../lib/preferences';
 export function usePreferenceProgress(){
  const [records,setRecords]=useState<PreferenceRecord[]>([]),[ready,setReady]=useState(false),[error,setError]=useState('');
@@ -11,5 +11,5 @@ export function usePreferenceProgress(){
   return ()=>{window.removeEventListener('storage',changed);window.removeEventListener('mvp-preferences-updated',read);};
  },[]);
  const keys=new Set(records.map(r=>`${r.synthetic}:${r.matchId}`));
- return {ready,error,realCount:records.filter(r=>!r.synthetic).length,isSaved:(id:string,synthetic:boolean)=>keys.has(`${synthetic}:${id}`)};
+ return {records,ready,error,realCount:records.filter(r=>!r.synthetic).length,correctionCount:records.filter(r=>!r.synthetic&&feedbackKind(r)==='correction').length,getRecord:(id:string,synthetic:boolean)=>records.find(r=>r.matchId===id&&r.synthetic===synthetic),isSaved:(id:string,synthetic:boolean)=>keys.has(`${synthetic}:${id}`)};
 }

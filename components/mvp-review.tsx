@@ -1,0 +1,46 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';
+import {Check,Pencil,Trophy} from 'lucide-react';
+import {roleNames} from '../lib/evaluation';
+import type {Match,Role} from '../lib/evaluation';
+import {feedbackKind,makePreference,parsePreferenceStore,preferenceStorageKey,upsertPreference} from '../lib/preferences';
+import type {MvpRecommendation,PreferenceRecord} from '../lib/preferences';
+
+export function MvpReview({match,synthetic,recommendation,saved,ready,storageError}:{match:Match;synthetic:boolean;recommendation:NonNullable<MvpRecommendation>;saved?:PreferenceRecord;ready:boolean;storageError:string}){
+ const [editing,setEditing]=useState(false),[selected,setSelected]=useState<number|null>(saved?.selectedParticipantId??null),[reason,setReason]=useState(saved?.reason??''),[error,setError]=useState(''),[status,setStatus]=useState('');
+ const dirty=useRef(false),editButton=useRef<HTMLButtonElement>(null),picker=useRef<HTMLFieldSetElement>(null);
+ const ai=match.info.participants.find(p=>p.participantId===recommendation.participantId)!;
+ const own=saved&&match.info.participants.find(p=>p.participantId===saved.selectedParticipantId);
+ useEffect(()=>{if(!dirty.current){setSelected(saved?.selectedParticipantId??null);setReason(saved?.reason??'');}},[saved?.updatedAt]);
+ useEffect(()=>{if(editing)picker.current?.querySelector<HTMLInputElement>('input:checked,input')?.focus();},[editing]);
+ function open(){setSelected(saved?.selectedParticipantId??null);setReason(saved?.reason??'');setError('');setStatus('');dirty.current=false;setEditing(true);}
+ function close(){setEditing(false);dirty.current=false;setError('');requestAnimationFrame(()=>editButton.current?.focus());}
+ function save(){
+  if(selected===null){setError('MVP를 한 명 선택해 주세요.');return;}
+  try{
+   const current=parsePreferenceStore(localStorage.getItem(preferenceStorageKey));
+   const previous=current.records.find(r=>r.matchId===match.metadata.matchId&&r.synthetic===synthetic);
+   // Snapshot the AI recommendation shown for this decision, including its
+   // model version. Do not change the model or use feedback as a prediction.
+   const record=makePreference(match,selected,reason,synthetic,recommendation,previous);
+   const updated=upsertPreference(current.records,record);
+   localStorage.setItem(preferenceStorageKey,JSON.stringify({schemaVersion:1,records:updated}));
+   window.dispatchEvent(new Event('mvp-preferences-updated'));
+   setStatus(synthetic?'예시 선택을 저장했습니다. 실제 학습 데이터에는 포함하지 않습니다.':feedbackKind(record)==='correction'?'내 MVP 정정을 저장했습니다. 모델 학습은 대기 중입니다.':'AI 선택을 유지하도록 저장했습니다.');
+   close();
+  }catch(e){setError(e instanceof DOMException&&e.name==='QuotaExceededError'?'브라우저 저장 공간이 부족합니다. 내 정정 기록에서 백업해 주세요.':e instanceof Error?e.message:'저장하지 못했습니다.');setStatus('');}
+ }
+ return <section className="panel mvp-review" aria-labelledby="mvp-review-title">
+  <div className="section-heading"><div className="eyebrow">MATCH MVP</div><span className="pill">{synthetic?'예시 경기':'전체 10명 중 선정'}</span></div>
+  <div className="ai-winner"><span className="winner-emblem"><Trophy size={28}/></span><div><span className="winner-label">AI가 선정한 MVP</span><h2 id="mvp-review-title">{ai.riotIdGameName??ai.championName}</h2><p>{ai.championName} · {roleNames[ai.teamPosition as Role]??'미분류'} · {ai.kills}/{ai.deaths}/{ai.assists}</p></div></div>
+  {own&&<div className="personal-winner"><Check size={17}/><div><span>내 MVP{own.participantId===ai.participantId?' · AI와 같음':' · 직접 정정'}</span><b>{own.riotIdGameName??own.championName} <small>{own.championName}</small></b></div><span className="pill">{synthetic?'연습 기록':feedbackKind(saved!)==='correction'?'학습 대기':'저장됨'}</span></div>}
+  {!editing&&<div className="review-prompt"><p>{own?'내 선택은 위 경기 목록에도 반영됩니다.':'MVP가 내 생각과 다른가요?'}</p><button ref={editButton} type="button" className="button secondary" onClick={open} disabled={!ready}><Pencil size={14}/>{own?'내 선택 수정':'MVP 정정하기'}</button></div>}
+  {editing&&<div className="review-editor"><h3>내가 생각하는 MVP</h3><p className="muted">승패와 관계없이 한 명을 선택하세요. AI의 선택은 별도로 보존합니다.</p>
+   <fieldset ref={picker} className="preference-candidates" disabled={!ready}><legend className="sr-only">MVP 후보 10명</legend>{match.info.participants.map(p=><label className={'preference-candidate '+(selected===p.participantId?'picked':'')} key={p.participantId}><input type="radio" name="mvp-correction" checked={selected===p.participantId} value={p.participantId} onChange={()=>{setSelected(p.participantId);dirty.current=true;setError('');}} aria-label={`${p.riotIdGameName??p.championName} (${p.championName}) MVP 선택`}/><span className={'champ-icon team-'+p.teamId}>{p.championName.slice(0,2)}</span><span className="candidate-text"><b>{p.riotIdGameName??p.championName}</b><small>{p.championName} · {roleNames[p.teamPosition as Role]??'미분류'}{p.participantId===ai.participantId?' · AI MVP':''}</small><small>{p.teamId===100?'블루':'레드'} · {p.kills}/{p.deaths}/{p.assists}</small></span>{selected===p.participantId&&<Check size={15}/>}</label>)}</fieldset>
+   <label className="preference-reason-label" htmlFor="mvp-correction-reason">선택 이유 <span>선택 사항 · {reason.length}/1,000</span></label><textarea id="mvp-correction-reason" maxLength={1000} value={reason} onChange={e=>{setReason(e.target.value);dirty.current=true;}} placeholder="어떤 플레이를 높게 평가했나요?"/>
+   <div className="preference-actions"><button type="button" className="button primary" disabled={!ready||selected===null} onClick={save}>{selected===ai.participantId?'AI 선택 유지':'정정 저장'}</button><button type="button" className="button secondary" onClick={close}>취소</button></div>
+  </div>}
+  {status&&<p className="preference-status" role="status">{status}</p>}{(error||storageError)&&<p className="preference-error" role="alert">{error||storageError}</p>}
+  <p className="review-footnote">정정은 이 브라우저에 저장됩니다. 현재는 수집 단계이며 자동 재학습은 다음 단계에 연결합니다.</p>
+ </section>;
+}

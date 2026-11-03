@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "kind": "pairwise-logistic-v1",
+  "featureTransform": "within-match-percentile-v1",
+  "features": [
+    "goldPerMinute",
+    "championDamagePerMinute",
+    "survival",
+    "killParticipation",
+    "visionPerMinute",
+    "csPerMinute",
+    "mitigationPerMinute",
+    "allyHealShieldPerMinute",
+    "ccPerMinute",
+    "objectiveDamagePerMinute"
+  ],
+  "weights": [
+    0.6256692098580768,
+    0.39779791532241576,
+    2.439152668122432,
+    0.7253621129180363,
+    0.16941705859624406,
+    0.014186432345421154,
+    -0.4367121978625569,
+    0.11720281000333624,
+    1.416533576774613,
+    0.5308518591498863
+  ],
+  "trainingMatches": 15,
+  "epochs": 800,
+  "learningRate": 0.2,
+  "l2": 0.02,
+  "limitations": [
+    "소량의 lol.ps MVP 라벨 15건으로 학습한 실험 모델",
+    "포지션별 가중치를 아직 별도로 학습하지 않음",
+    "기록에 없는 플레이 맥락과 선택 이유 텍스트는 사용하지 않음",
+    "점수는 후보 간 상대 순위용이며 확률이나 실력 점수가 아님"
+  ],
+  "labelSource": "lol.ps",
+  "target": "lolps-mvp"
+}
