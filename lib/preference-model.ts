@@ -6,7 +6,7 @@ export type RankingExample=Pick<PreferenceRecord,'matchId'|'synthetic'|'selected
 export const preferenceFeatures=['goldPerMinute','championDamagePerMinute','survival','killParticipation','visionPerMinute','csPerMinute','mitigationPerMinute','allyHealShieldPerMinute','ccPerMinute','objectiveDamagePerMinute'] as const;
 export type PreferenceModel={schemaVersion:1;kind:'pairwise-logistic-v1';featureTransform:'within-match-percentile-v1';features:typeof preferenceFeatures;weights:number[];trainingMatches:number;epochs:number;learningRate:number;l2:number;limitations:string[]};
 const optional=(x:unknown)=>typeof x==='number'&&Number.isFinite(x)&&x>=0?x:null;
-function rawFeatures(p:Player,m:Match):(number|null)[]{
+export function rawFeatures(p:Player,m:Match):(number|null)[]{
  const minutes=m.info.gameDuration/60,teamKills=m.info.participants.filter(q=>q.teamId===p.teamId).reduce((s,q)=>s+q.kills,0);
  const heal=optional(p.totalHealsOnTeammates),shield=optional(p.totalDamageShieldedOnTeammates);
  return [p.goldEarned/minutes,p.totalDamageDealtToChampions/minutes,-p.deaths/minutes,teamKills?(p.kills+p.assists)/teamKills:null,p.visionScore/minutes,(p.totalMinionsKilled+p.neutralMinionsKilled)/minutes,optional(p.damageSelfMitigated)===null?null:p.damageSelfMitigated!/minutes,heal!==null&&shield!==null?(heal+shield)/minutes:null,optional(p.timeCCingOthers)===null?null:p.timeCCingOthers!/minutes,p.damageDealtToObjectives/minutes];
@@ -32,24 +32,39 @@ export function validateTrainingRecords(records:RankingExample[]){
  }
 }
 const dot=(a:number[],b:number[])=>a.reduce((s,x,i)=>s+x*b[i],0);
-export function trainPreferenceModel(records:RankingExample[],options:{epochs?:number;learningRate?:number;l2?:number}={}):PreferenceModel{
+type TrainingOptions={epochs?:number;learningRate?:number;l2?:number};
+export function fitPreferenceWeights(records:RankingExample[],vectorize:(match:Match)=>number[][],options:TrainingOptions={}){
+ const {l2=.02}=options;
+ return {...fitLinearPairwise(records,vectorize,preferenceFeatures.map(()=>l2),options),l2};
+}
+export function fitLinearPairwise(records:RankingExample[],vectorize:(match:Match)=>number[][],penalties:number[],options:Omit<TrainingOptions,'l2'>={}){
  validateTrainingRecords(records);
- const {epochs=800,learningRate=.2,l2=.02}=options;
- if(!Number.isInteger(epochs)||epochs<1||epochs>100000||!Number.isFinite(learningRate)||learningRate<=0||learningRate>10||!Number.isFinite(l2)||l2<0)throw Error('학습 설정이 올바르지 않습니다.');
+ const {epochs=800,learningRate=.2}=options;
+ if(!Number.isInteger(epochs)||epochs<1||epochs>100000||!Number.isFinite(learningRate)||learningRate<=0||learningRate>10||!penalties.length||penalties.some(x=>!Number.isFinite(x)||x<0))throw Error('학습 설정이 올바르지 않습니다.');
  const differences:number[][]=[];
- for(const r of records){const vectors=preferenceVectors(r.match),winner=r.match.info.participants.findIndex(p=>p.participantId===r.selectedParticipantId);vectors.forEach((v,i)=>{if(i!==winner)differences.push(vectors[winner].map((x,j)=>x-v[j]));});}
- const weights=preferenceFeatures.map(()=>0);
+ for(const r of records){const vectors=vectorize(r.match),winner=r.match.info.participants.findIndex(p=>p.participantId===r.selectedParticipantId);validateVectors(vectors,r.match,penalties.length);vectors.forEach((v,i)=>{if(i!==winner)differences.push(vectors[winner].map((x,j)=>x-v[j]));});}
+ const weights=penalties.map(()=>0);
  for(let epoch=0;epoch<epochs;epoch++){
-  const gradient=weights.map(w=>l2*w);
+  const gradient=weights.map((w,i)=>penalties[i]*w);
   for(const d of differences){const z=dot(weights,d),error=1/(1+Math.exp(Math.max(-50,Math.min(50,z))));d.forEach((x,j)=>gradient[j]-=error*x/differences.length);}
   weights.forEach((_,j)=>weights[j]-=learningRate*gradient[j]);
  }
- return {schemaVersion:1,kind:'pairwise-logistic-v1',featureTransform:'within-match-percentile-v1',features:preferenceFeatures,weights,trainingMatches:records.length,epochs,learningRate,l2,limitations:['소량의 개인 선택으로 학습한 실험 모델','포지션별 가중치를 아직 별도로 학습하지 않음','기록에 없는 플레이 맥락과 선택 이유 텍스트는 사용하지 않음','점수는 후보 간 상대 순위용이며 확률이나 실력 점수가 아님']};
+ return {weights,trainingMatches:records.length,epochs,learningRate};
+}
+export function trainPreferenceModel(records:RankingExample[],options:TrainingOptions={}):PreferenceModel{
+ return {schemaVersion:1,kind:'pairwise-logistic-v1',featureTransform:'within-match-percentile-v1',features:preferenceFeatures,...fitPreferenceWeights(records,preferenceVectors,options),limitations:['소량의 개인 선택으로 학습한 실험 모델','포지션별 가중치를 아직 별도로 학습하지 않음','기록에 없는 플레이 맥락과 선택 이유 텍스트는 사용하지 않음','점수는 후보 간 상대 순위용이며 확률이나 실력 점수가 아님']};
+}
+function validateVectors(vectors:number[][],match:Match,width:number=preferenceFeatures.length){
+ if(vectors.length!==match.info.participants.length||vectors.some(row=>row.length!==width||row.some(v=>!Number.isFinite(v))))throw Error('선수 지표 벡터가 올바르지 않습니다.');
+}
+export function rankPreferenceVectors(weights:number[],match:Match,vectors:number[][]){
+ validateVectors(vectors,match);
+ if(weights.length!==preferenceFeatures.length||!weights.every(Number.isFinite))throw Error('지원하지 않는 모델 가중치입니다.');
+ return match.info.participants.map((p,i)=>({participantId:p.participantId,score:dot(weights,vectors[i])})).sort((a,b)=>b.score-a.score||a.participantId-b.participantId);
 }
 export function rankPreference(model:PreferenceModel,match:Match){
  if(model.kind!=='pairwise-logistic-v1'||model.featureTransform!=='within-match-percentile-v1'||JSON.stringify(model.features)!==JSON.stringify(preferenceFeatures)||model.weights.length!==preferenceFeatures.length||!model.weights.every(Number.isFinite))throw Error('지원하지 않는 모델입니다.');
- const vectors=preferenceVectors(match);
- return match.info.participants.map((p,i)=>({participantId:p.participantId,score:dot(model.weights,vectors[i])})).sort((a,b)=>b.score-a.score||a.participantId-b.participantId);
+ return rankPreferenceVectors(model.weights,match,preferenceVectors(match));
 }
 export function evaluateLeaveOneMatchOut(records:RankingExample[]){
  validateTrainingRecords(records);

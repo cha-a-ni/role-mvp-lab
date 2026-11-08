@@ -10,6 +10,8 @@
     "test": "node scripts/test.mjs",
     "train:preference": "node scripts/train-preference.mjs",
     "train:lolps": "node scripts/train-lolps.mjs",
+    "experiment:roles": "node scripts/compare-role-models.mjs",
+    "experiment:role-weights": "node scripts/compare-role-weights.mjs",
     "install:ci": "node scripts/install-ci.mjs",
     "dev": "node scripts/run-framework.mjs dev",
     "build": "node scripts/run-framework.mjs build",

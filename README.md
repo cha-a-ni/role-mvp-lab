@@ -25,6 +25,8 @@
 
 자세한 구현 범위와 후속 계획: [전적 안에서 MVP 정정](docs/in-app-feedback.md), [단계별 진행](docs/roadmap.md), [라벨 출처와 개인 수정](docs/lolps-personalization.md).
 
+역할별 평가를 위한 오프라인 실험은 [포지션별 비교 기준](docs/role-comparison-experiment.md)과 [공통 가중치와 포지션별 조정](docs/role-weight-experiment.md)에 정리했습니다. 같은 계정의 개발용 55경기 교차 검증에서 lol.ps MVP 1위 일치는 경기 내 비교 31건, 같은 포지션 비교 38건, 포지션별 가중치 조정까지 적용한 경우 38건이었습니다. 앱에 연결한 모델과 개인 정정 기록에는 변화가 없습니다.
+
 ## 실행
 
 Node.js 22.13 이상이 필요합니다.
