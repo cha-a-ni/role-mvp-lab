@@ -12,6 +12,8 @@
     "train:lolps": "node scripts/train-lolps.mjs",
     "experiment:roles": "node scripts/compare-role-models.mjs",
     "experiment:role-weights": "node scripts/compare-role-weights.mjs",
+    "experiment:personal": "node scripts/compare-personal-models.mjs",
+    "export:role-baseline": "node scripts/export-role-baseline.mjs",
     "install:ci": "node scripts/install-ci.mjs",
     "dev": "node scripts/run-framework.mjs dev",
     "build": "node scripts/run-framework.mjs build",

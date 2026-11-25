@@ -5,6 +5,7 @@ import "./jungle-growth.css";
 import "./mvp-preference.css";
 import "./match-collection.css";
 import "./match-history.css";
+import "./personal-model.css";
 
 export const metadata: Metadata = {
   title: "ROLE.GG LAB · 전적과 나의 MVP",
