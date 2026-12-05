@@ -6,6 +6,8 @@ import "./mvp-preference.css";
 import "./match-collection.css";
 import "./match-history.css";
 import "./personal-model.css";
+import "./account.css";
+import {AccountProvider} from '../components/account-provider';
 
 export const metadata: Metadata = {
   title: "ROLE.GG LAB · 전적과 나의 MVP",
@@ -23,7 +25,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ko">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased"><AccountProvider>{children}</AccountProvider></body>
     </html>
   );
 }

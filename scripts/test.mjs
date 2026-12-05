@@ -3,7 +3,7 @@ import {resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import ts from 'typescript';
 const dir=resolve('.sites-runtime/tests');mkdirSync(dir,{recursive:true});
-for(const name of ['evaluation','demo','runtime-env','timeline','preferences','preference-model','lolps-labels','mvp-prediction','role-preference-experiment','role-weight-experiment','personal-preference-experiment','role-baseline-model','browser-personal-model','browser-workspace']){
+for(const name of ['evaluation','demo','runtime-env','timeline','preferences','preference-model','lolps-labels','mvp-prediction','role-preference-experiment','role-weight-experiment','personal-preference-experiment','role-baseline-model','browser-personal-model','browser-workspace','auth-types','auth-cookies','account-storage','google-auth','workspace-snapshot','workspace-repository','workspace-api','server-workspace']){
  const source=readFileSync('lib/'+name+'.ts','utf8');
  const out=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
   .replaceAll("'./models/lolps-base-v1.json'","'./active-model-data.mjs'")
@@ -24,4 +24,6 @@ writeFileSync(dir+'/role-preference-experiment.test.mjs',readFileSync('tests/rol
 writeFileSync(dir+'/role-weight-experiment.test.mjs',readFileSync('tests/role-weight-experiment.test.mjs'));
 writeFileSync(dir+'/personal-preference-experiment.test.mjs',readFileSync('tests/personal-preference-experiment.test.mjs'));
 writeFileSync(dir+'/browser-personal-model.test.mjs',readFileSync('tests/browser-personal-model.test.mjs'));
-const result=spawnSync(process.execPath,['--test',dir+'/evaluation.test.mjs',dir+'/timeline.test.mjs',dir+'/preferences.test.mjs',dir+'/preference-model.test.mjs',dir+'/lolps-labels.test.mjs',dir+'/mvp-feedback.test.mjs',dir+'/role-preference-experiment.test.mjs',dir+'/role-weight-experiment.test.mjs',dir+'/personal-preference-experiment.test.mjs',dir+'/browser-personal-model.test.mjs'],{stdio:'inherit'});process.exit(result.status??1);
+writeFileSync(dir+'/google-auth.test.mjs',readFileSync('tests/google-auth.test.mjs'));
+writeFileSync(dir+'/server-workspace.test.mjs',readFileSync('tests/server-workspace.test.mjs'));
+const result=spawnSync(process.execPath,['--test',dir+'/evaluation.test.mjs',dir+'/timeline.test.mjs',dir+'/preferences.test.mjs',dir+'/preference-model.test.mjs',dir+'/lolps-labels.test.mjs',dir+'/mvp-feedback.test.mjs',dir+'/role-preference-experiment.test.mjs',dir+'/role-weight-experiment.test.mjs',dir+'/personal-preference-experiment.test.mjs',dir+'/browser-personal-model.test.mjs',dir+'/google-auth.test.mjs',dir+'/server-workspace.test.mjs'],{stdio:'inherit'});process.exit(result.status??1);

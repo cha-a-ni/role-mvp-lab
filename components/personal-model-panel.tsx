@@ -6,6 +6,6 @@ export function PersonalModelPanel({ready,busy,supported,active,model,compatible
   {model&&!compatible&&<p className="preference-error">기본 모델의 기준이 바뀌었습니다. 저장한 선택을 다시 반영하면 새 개인 모델을 만듭니다.</p>}
   <div className="personal-model-actions"><button type="button" className="button primary" disabled={!ready||busy||!supported||!count||!needsTraining} onClick={onTrain}>{busy?'학습하고 저장하는 중…':'내 선택 반영하기'}</button>{model&&compatible&&<button type="button" className="button secondary" disabled={!ready||busy} onClick={()=>onUsePersonal(!active)}>{active?'기본 모델 사용':'학습 모델 사용'}</button>}<span>{!count?'실제 경기에서 MVP를 선택하면 학습할 수 있어요.':!needsTraining?'저장된 최신 선택을 모두 학습했습니다.':'학습이 끝나면 다른 경기의 AI 추천 계산에도 사용합니다.'}</span></div>
   {status&&<p className="preference-status" role="status">{status}</p>}{error&&<p className="preference-error" role="alert">{error}</p>}
-  <p className="review-footnote">이 브라우저의 임시 사용자 공간에 저장합니다. 로그인·기기 간 동기화는 아직 없으며, 예시 경기는 학습에서 제외합니다. 기록과 모델은 ‘내 정정 기록’에서 함께 백업할 수 있습니다.</p>
+  <p className="review-footnote">로그인하면 정정 기록과 개인 모델을 서버에 동기화합니다. 게스트는 이 브라우저에 저장하며, 예시 경기는 학습에서 제외합니다. 기록과 모델은 ‘내 정정 기록’에서 함께 백업할 수 있습니다.</p>
  </section>;
 }

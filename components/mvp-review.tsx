@@ -6,8 +6,10 @@ import type {Match,Role} from '../lib/evaluation';
 import {feedbackKind,makePreference,parsePreferenceStore,preferenceStorageKey,upsertPreference} from '../lib/preferences';
 import type {MvpRecommendation,PreferenceRecord} from '../lib/preferences';
 import {parseWorkspace,workspaceKey} from '../lib/browser-workspace';
+import {useAccount} from './account-provider';
 
 export function MvpReview({match,synthetic,recommendation,saved,ready,storageError,userId,trained=false,personalActive=false}:{match:Match;synthetic:boolean;recommendation:NonNullable<MvpRecommendation>;saved?:PreferenceRecord;ready:boolean;storageError:string;userId:string|null;trained?:boolean;personalActive?:boolean}){
+ const {storage}=useAccount();
  const [editing,setEditing]=useState(false),[selected,setSelected]=useState<number|null>(saved?.selectedParticipantId??null),[reason,setReason]=useState(saved?.reason??''),[error,setError]=useState(''),[status,setStatus]=useState('');
  const dirty=useRef(false),editButton=useRef<HTMLButtonElement>(null),picker=useRef<HTMLFieldSetElement>(null);
  const ai=match.info.participants.find(p=>p.participantId===recommendation.participantId)!;
@@ -21,15 +23,16 @@ export function MvpReview({match,synthetic,recommendation,saved,ready,storageErr
  function save(){
   if(selected===null){setError('MVP를 한 명 선택해 주세요.');return;}
   try{
-   const profileRaw=localStorage.getItem(workspaceKey);
+   if(!storage)throw Error('로그인 상태를 확인해 주세요.');
+   const profileRaw=storage.getItem(workspaceKey);
    if(!userId||!profileRaw||parseWorkspace(profileRaw).userId!==userId)throw Error('사용자 정보가 변경됐습니다. 새로고침한 뒤 다시 저장해 주세요.');
-   const current=parsePreferenceStore(localStorage.getItem(preferenceStorageKey));
+   const current=parsePreferenceStore(storage.getItem(preferenceStorageKey));
    const previous=current.records.find(r=>r.matchId===match.metadata.matchId&&r.synthetic===synthetic&&(!r.userId||r.userId===userId));
    // Snapshot the AI recommendation shown for this decision, including its
    // model version. Do not change the model or use feedback as a prediction.
    const record=makePreference(match,selected,reason,synthetic,recommendation,previous,new Date().toISOString(),userId);
    const updated=upsertPreference(current.records,record);
-   localStorage.setItem(preferenceStorageKey,JSON.stringify({schemaVersion:1,records:updated}));
+   storage.setItem(preferenceStorageKey,JSON.stringify({schemaVersion:1,records:updated}));
    window.dispatchEvent(new Event('mvp-preferences-updated'));
    setStatus(synthetic?'예시 선택을 저장했습니다. 실제 학습 데이터에는 포함하지 않습니다.':feedbackKind(record)==='correction'?'내 MVP 정정을 저장했습니다. 모델 학습은 대기 중입니다.':'AI 선택을 유지하도록 저장했습니다.');
    close();
@@ -47,6 +50,6 @@ export function MvpReview({match,synthetic,recommendation,saved,ready,storageErr
    <div className="preference-actions"><button type="button" className="button primary" disabled={!ready||selected===null} onClick={save}>{selected===ai.participantId?'AI 선택 유지':'정정 저장'}</button><button type="button" className="button secondary" onClick={close}>취소</button></div>
   </div>}
   {status&&<p className="preference-status" role="status">{status}</p>}{(error||storageError)&&<p className="preference-error" role="alert">{error||storageError}</p>}
-  <p className="review-footnote">선택은 이 브라우저에 저장됩니다. ‘내 선택 반영하기’를 누르면 실제 경기의 저장된 선택을 학습해 다른 경기 추천에도 사용합니다. 자동으로 재학습하지는 않습니다.</p>
+  <p className="review-footnote">선택은 로그인한 계정의 서버에 동기화하며, 게스트는 이 브라우저에 저장합니다. ‘내 선택 반영하기’를 누르면 실제 경기의 저장된 선택을 학습해 다른 경기 추천에도 사용합니다. 자동으로 재학습하지는 않습니다.</p>
  </section>;
 }
